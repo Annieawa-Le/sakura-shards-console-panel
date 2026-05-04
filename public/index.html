@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Bot 控制台分块查看器</title>
+    <style>
+        @font-face {
+            font-family: 'SakuraTheme';
+            src: url('/references/sakura/theme_font.ttf') format('truetype');
+            font-display: swap;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: radial-gradient(circle at top right, #ffe4f0 0%, #ffd8e9 30%, #fcecf4 100%);
+            color: #4b2740;
+            font-family: 'SakuraTheme', Consolas, 'DengXian', '等线', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            position: relative;
+            width: min(1600px, 100%);
+            height: calc(100vh - 40px);
+            margin: 0 auto;
+            background: #fff7fb;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(190, 24, 93, 0.12);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #e9c8d8;
+        }
+        .toolbar {
+            background: #fff7fb;
+            padding: 12px 20px;
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid #e9c8d8;
+            flex-wrap: wrap;
+            align-items: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .toolbar-links {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+        }
+
+        .circle-link {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border: 1px solid #e5b7ce;
+            background: #fffafd;
+            box-shadow: 0 1px 2px rgba(190, 24, 93, 0.08);
+            text-decoration: none;
+            flex: 0 0 auto;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        .circle-link:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(190, 24, 93, 0.14);
+            background: #fff1f7;
+        }
+
+        .circle-link svg {
+            width: 20px;
+            height: 20px;
+            fill: #4b2740;
+        }
+
+        .avatar-link img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .toolbar-title {
+            height: 40px;
+            width: auto;
+            display: block;
+            flex: 0 0 auto;
+            margin-left: 8px;
+        }
+
+        button {
+            background: #ffe6f2;
+            border: none;
+            color: #4b2740;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-family: 'SakuraTheme', Consolas, 'DengXian', '等线', monospace;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 2px rgba(190, 24, 93, 0.08);
+        }
+        button:hover {
+            background: #ffd7ea;
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+        .btn-start {
+            background: #ffe6f2;
+        }
+        .btn-start:hover {
+            background: #ffd7ea;
+        }
+        .btn-stop {
+            background: #fce7f3;
+        }
+        .btn-stop:hover {
+            background: #fbcfe8;
+        }
+        .btn-restart {
+            background: #ffe6f2;
+        }
+        .btn-restart:hover {
+            background: #ffd7ea;
+        }
+        .btn-clear {
+            background: #fff1f7;
+        }
+
+        .dashboard {
+            flex: 1;
+            padding: 14px;
+            display: grid;
+            grid-template-columns: 1.1fr 1fr 1fr;
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            background: #fcecf4;
+            min-height: 0;
+        }
+
+        .panel {
+            border: 1px solid #e9c8d8;
+            border-radius: 12px;
+            background: #fff7fb;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .panel-wide {
+            grid-row: 1 / span 2;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 0;
+        }
+
+        .split-pane {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .split-pane-primary {
+            flex: 7;
+        }
+
+        .split-pane-secondary {
+            flex: 3;
+        }
+
+        .split-header {
+            background: #fff3f9;
+            border-bottom: 1px solid #e9c8d8;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: #5b2c49;
+            font-size: 12px;
+            letter-spacing: .3px;
+            flex: 0 0 auto;
+        }
+
+        .split-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+
+        .status-chip {
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid #e5b7ce;
+            color: #8e5e79;
+            background: #fffafd;
+            font-size: 11px;
+        }
+
+        .status-chip[data-state="connecting"] {
+            color: #be185d;
+            background: #fff1f7;
+        }
+
+        .status-chip[data-state="connected"] {
+            color: #166534;
+            background: #f0fdf4;
+        }
+
+        .status-chip[data-state="error"] {
+            color: #c0266d;
+            background: #fff1f7;
+        }
+
+        .panel-header {
+            background: #fff3f9;
+            border-bottom: 1px solid #e9c8d8;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: #5b2c49;
+            font-size: 12px;
+            letter-spacing: .3px;
+        }
+
+        .panel-title {
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-family: 'SakuraTheme', Consolas, 'DengXian', '等线', monospace;
+        }
+
+        .panel-count {
+            color: #8e5e79;
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .panel-body {
+            flex: 1;
+            overflow: hidden;
+            padding: 14px;
+            font-size: 12px;
+            line-height: 1.45;
+            background: #fffafd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .panel-body-scroll {
+            overflow-y: auto;
+            align-items: stretch;
+            justify-content: flex-start;
+            text-align: left;
+            padding: 10px 12px;
+            display: block;
+        }
+
+        .panel-body-cards {
+            overflow-y: auto;
+            align-items: stretch;
+            justify-content: flex-start;
+            text-align: left;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            background: #fff3f9;
+            padding: 6px 14px;
+            border-radius: 24px;
+            border: 1px solid #e9c8d8;
+            box-shadow: 0 6px 18px rgba(190, 24, 93, 0.08);
+            color: #4b2740;
+            font-family: 'SakuraTheme', Consolas, 'DengXian', '等线', monospace;
+        }
+        .status-badge {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #b089a0;
+            box-shadow: 0 0 4px currentColor;
+        }
+        .status-badge.running {
+            background: #ec4899;
+            box-shadow: 0 0 6px #ec4899;
+        }
+        .status-badge.stopped {
+            background: #d9a8bf;
+        }
+        .status-badge.error {
+            background: #c0266d;
+            box-shadow: 0 0 6px #c0266d;
+        }
+        .status-text {
+            color: #5b2c49;
+            font-weight: 500;
+        }
+        .connection {
+            font-size: 12px;
+            color: #8e5e79;
+            font-family: Consolas, 'DengXian', '等线', monospace;
+        }
+        .log-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px;
+            background: #0a0a0f;
+            font-family: 'SakuraTheme', Consolas, 'DengXian', '等线', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .log-line {
+            white-space: pre-wrap;
+            word-break: break-all;
+            border-left: 3px solid transparent;
+            padding: 2px 0 2px 8px;
+            margin-bottom: 2px;
+            font-family: inherit;
+        }
+
+        .log-stdout {
+            border-left-color: #4c9aff;
+            color: #5b2c49;
+        }
+        .log-stderr {
+            border-left-color: #c0266d;
+            color: #c0266d;
+            background: rgba(192, 38, 109, 0.08);
+        }
+        .log-system {
+            border-left-color: #d9a8bf;
+            color: #8e5e79;
+            font-style: italic;
+        }
+        .timestamp {
+            color: #a1728f;
+            margin-right: 12px;
+            user-select: none;
+            font-size: 11px;
+        }
+
+        .empty-logs {
+            color: #8e5e79;
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+        }
+
+        .latest-card {
+            width: 100%;
+            max-width: 680px;
+            background: #fff7fb;
+            border: 1px solid #e5b7ce;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: 0 8px 24px rgba(190, 24, 93, 0.12);
+        }
+
+        .latest-time {
+            color: #a1728f;
+            font-size: 11px;
+            letter-spacing: .2px;
+        }
+
+        .latest-text {
+            color: #4b2740;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.55;
+            text-align: left;
+            font-family: 'SakuraTheme', Consolas, 'DengXian', '等线', monospace;
+        }
+
+        .text-prefix-bold {
+            font-weight: 700;
+            color: #be185d;
+        }
+
+        .text-name-gold {
+            color: #be185d;
+            font-weight: 700;
+        }
+
+        .text-success {
+            color: #166534;
+            font-weight: 700;
+        }
+
+        .text-fail {
+            color: #c0266d;
+            font-weight: 700;
+        }
+
+        .latest-card.stream-stdout {
+            border-left: 4px solid #4c9aff;
+        }
+
+        .latest-card.stream-stderr {
+            border-left: 4px solid #ff6b6b;
+            background: rgba(130, 25, 25, 0.25);
+        }
+
+        .latest-card.stream-system {
+            border-left: 4px solid #c0a36e;
+        }
+
+        @media (max-width: 1280px) {
+            .dashboard {
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: repeat(3, minmax(0, 1fr));
+            }
+            .panel-wide {
+                grid-column: 1 / span 2;
+                grid-row: 1;
+            }
+        }
+
+        @media (max-width: 860px) {
+            body { padding: 10px; }
+            .container { height: calc(100vh - 20px); }
+            .dashboard {
+                grid-template-columns: 1fr;
+                grid-template-rows: repeat(5, minmax(180px, 1fr));
+                padding: 10px;
+            }
+            .panel-wide {
+                grid-column: auto;
+                grid-row: auto;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #faecef;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #fff6f7;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #fffcfd;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="toolbar">
+        <button class="btn-start" id="btnStart">▶ 启动</button>
+        <button class="btn-stop" id="btnStop">终止</button>
+        <button class="btn-restart" id="btnRestart">Restart</button>
+        <button class="btn-clear" id="btnClear">Clean</button>
+        <img class="toolbar-title" src="/references/title.png" alt="title">
+        <div class="toolbar-links">
+            <a class="circle-link github-link" href="https://github.com/Bluemangoo/shards/tree/master#" target="_blank" rel="noopener noreferrer" aria-label="打开 Shards 仓库">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 0C3.58 0 0 3.58 0 8a8.01 8.01 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.2 1.87.86 2.33.66.07-.52.28-.86.52-1.06-1.82-.2-3.74-.91-3.74-4.05 0-.89.32-1.62.84-2.19-.08-.2-.37-1.01.08-2.1 0 0 .68-.22 2.22.84a7.74 7.74 0 0 1 2.02-.27c.69 0 1.38.09 2.02.27 1.54-1.07 2.22-.84 2.22-.84.45 1.09.16 1.9.08 2.1.52.57.84 1.29.84 2.19 0 3.15-1.92 3.84-3.75 4.04.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+                </svg>
+            </a>
+            <a class="circle-link avatar-link" href="https://github.com/Bluemangoo" target="_blank" rel="noopener noreferrer" aria-label="打开 Bluemangoo 主页">
+                <img src="/references/Bluemangoo.png" alt="Bluemangoo">
+            </a>
+        </div>
+        <div class="status">
+            <div class="status-badge" id="statusDot"></div>
+            <span class="status-text" id="statusText">未连接 | Disconnect</span>
+            <span class="connection" id="connStatus">⚪ 连接中...</span>
+        </div>
+    </div>
+    <div class="dashboard">
+        <section class="panel panel-wide">
+            <div class="split-pane split-pane-primary">
+                <div class="split-header">
+                    <div class="panel-title"> 全部日志</div>
+                    <div class="panel-count" id="count-all">0</div>
+                </div>
+                <div class="panel-body panel-body-scroll" id="log-all">
+                    <div class="empty-logs"> 等待日志输出... 点击“启动进程”开始监控</div>
+                </div>
+            </div>
+            <div class="split-pane split-pane-secondary">
+                <div class="split-header">
+                    <div class="panel-title"> 第二 WS 消息</div>
+                    <div class="split-meta">
+                        <span class="status-chip" id="secondaryStatus">未配置</span>
+                        <div class="panel-count" id="count-secondary">0</div>
+                    </div>
+                </div>
+                <div class="panel-body panel-body-scroll" id="log-secondary">
+                    <div class="empty-logs"> 暂未配置第二个 WS 服务器</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title"> 接收消息 / 事件</div>
+                <div class="panel-count" id="count-receive">0</div>
+            </div>
+            <div class="panel-body panel-body-cards" id="log-receive"></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title"> 模型请求 / 回复</div>
+                <div class="panel-count" id="count-model">0</div>
+            </div>
+            <div class="panel-body panel-body-cards" id="log-model"></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title"> 工具调用 / 返回</div>
+                <div class="panel-count" id="count-tool">0</div>
+            </div>
+            <div class="panel-body panel-body-cards" id="log-tool"></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div class="panel-title"> 记忆处理 / 系统</div>
+                <div class="panel-count" id="count-memory">0</div>
+            </div>
+            <div class="panel-body panel-body-cards" id="log-memory"></div>
+        </section>
+    </div>
+</div>
+
+<script>
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const btnRestart = document.getElementById('btnRestart');
+    const btnClear = document.getElementById('btnClear');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const connStatusSpan = document.getElementById('connStatus');
+    const secondaryStatus = document.getElementById('secondaryStatus');
+
+    const panelTitles = {
+        receive: '接收',
+        model: '模型',
+        tool: '工具',
+        memory: '系统'
+    };
+
+    const placeholders = {
+        all: '等待日志输出... 点击“启动进程”开始监控',
+        secondary: '暂未配置第二个 WS 服务器',
+        receive: '暂无消息接收日志',
+        model: '暂无模型请求/回复日志',
+        tool: '暂无工具调用日志',
+        memory: '暂无记忆处理/系统日志'
+    };
+
+    const toolLabels = {
+        send_message: '发送消息',
+        poke: '戳一戳',
+        get_message: '获取单条消息',
+        get_forward_message: '获取合并转发消息',
+        get_history_messages: '获取历史消息',
+        withdraw_message: '撤回消息',
+        get_chat_list: '获取聊天列表',
+        get_friend_list: '获取好友列表',
+        get_user_info: '获取用户信息',
+        get_group_info: '获取群信息',
+        get_group_member_list: '获取群成员列表',
+        forward_messages: '转发消息',
+        get_forward_msg: '获取合并消息',
+        read_image: '读取图片',
+        download_file: '下载文件',
+        block: '删除并拉黑好友',
+        search_memory: '在记忆中搜索',
+        list_stickers: '列出表情包',
+        save_stickers: '收藏表情包',
+        get_sticker: '获取表情包',
+        send_sticker: '发送表情包'
+    };
+
+    const panels = {
+        all: { body: document.getElementById('log-all'), count: document.getElementById('count-all') },
+        secondary: { body: document.getElementById('log-secondary'), count: document.getElementById('count-secondary') },
+        receive: { body: document.getElementById('log-receive'), count: document.getElementById('count-receive') },
+        model: { body: document.getElementById('log-model'), count: document.getElementById('count-model') },
+        tool: { body: document.getElementById('log-tool'), count: document.getElementById('count-tool') },
+        memory: { body: document.getElementById('log-memory'), count: document.getElementById('count-memory') }
+    };
+
+    const panelUpdateCount = { all: 0, secondary: 0, receive: 0, model: 0, tool: 0, memory: 0 };
+    const toolState = { running: false, startAt: 0, timer: null, label: '' };
+    const maxAllLogLines = 1200;
+    const maxSecondaryLogLines = 300;
+    const maxRecentCards = 5;
+
+    let ws = null;
+    let secondaryWs = null;
+    let secondaryReconnectAttempts = 0;
+    let reconnectAttempts = 0;
+    let activeCategory = 'memory';
+    let appConfig = { secondaryWs: { label: '第二WS', url: '', reconnectDelayMs: 5000, maxReconnectAttempts: 10 } };
+    let configLoaded = false;
+
+    function tryParseJSON(text) {
+        try {
+            return JSON.parse(text);
+        } catch {
+            return null;
+        }
+    }
+
+    function clipText(text, maxLen = 260) {
+        const raw = String(text || '').trim();
+        if (!raw) return '';
+        if (raw.length <= maxLen) return raw;
+
+        const sentenceParts = raw
+            .split(/(?<=[。！？!?])\s*|\n+/)
+            .map(v => v.trim())
+            .filter(Boolean);
+        if (sentenceParts.length > 1) {
+            return `${sentenceParts.slice(0, 4).join(' ')} ...`;
+        }
+        return `${raw.slice(0, maxLen)} ...`;
+    }
+
+    function summarizeJSON(value) {
+        if (Array.isArray(value)) {
+            const brief = value.slice(0, 4).map((item, idx) => `[${idx + 1}] ${clipText(typeof item === 'string' ? item : JSON.stringify(item), 120)}`);
+            return `${brief.join('；')}${value.length > 4 ? '；...' : ''}`;
+        }
+        if (value && typeof value === 'object') {
+            const entries = Object.entries(value).slice(0, 4).map(([k, v]) => `${k}: ${clipText(typeof v === 'string' ? v : JSON.stringify(v), 80)}`);
+            return `${entries.join('；')}${Object.keys(value).length > 4 ? '；...' : ''}`;
+        }
+        return clipText(String(value));
+    }
+
+    function unescapeLogString(text) {
+        return String(text || '')
+            .replace(/\\r/g, '')
+            .replace(/\\n/g, '\n')
+            .replace(/\\t/g, '\t')
+            .replace(/\\'/g, "'")
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, '\\')
+            .trim();
+    }
+
+    function prettifyMaybeJSON(text) {
+        const raw = String(text || '').trim();
+        if (!raw) return '';
+        if (raw.startsWith('{') || raw.startsWith('[')) {
+            try {
+                return JSON.stringify(JSON.parse(raw), null, 2);
+            } catch {
+                return raw;
+            }
+        }
+        return raw;
+    }
+
+    function concatQuotedStrings(expr) {
+        const source = String(expr || '').trim();
+
+        // 1) 优先解析 JS 字符串拼接表达式: 'a' + 'b'
+        try {
+            const value = new Function(`return (${source});`)();
+            if (typeof value === 'string') return prettifyMaybeJSON(unescapeLogString(value));
+            if (value && typeof value === 'object') return JSON.stringify(value, null, 2);
+            if (value == null) return '';
+            return String(value);
+        } catch {}
+
+        // 2) 回退：提取所有引号片段拼接
+        const single = [...source.matchAll(/'((?:\\'|[^'])*)'/g)].map(m => m[1]);
+        if (single.length) return prettifyMaybeJSON(unescapeLogString(single.join('')));
+        const double = [...source.matchAll(/"((?:\\"|[^"])*)"/g)].map(m => m[1]);
+        if (double.length) return prettifyMaybeJSON(unescapeLogString(double.join('')));
+        return clipText(source, 300);
+    }
+
+    function parseRoleContentItems(textBlock) {
+        const items = [];
+        const block = String(textBlock);
+        const roleRegex = /role\s*:\s*['"]([^'"]+)['"]\s*,\s*content\s*:\s*([\s\S]*?)(?=,\s*role\s*:|,\s*reasoning_content\s*:|\n\s*}\s*(?:,|\])|\}\s*(?:,|\]))/g;
+        for (const m of block.matchAll(roleRegex)) {
+            items.push({ role: m[1], content: concatQuotedStrings(m[2]) });
+        }
+        return items;
+    }
+
+    function extractContentExpression(textBlock) {
+        return extractFieldExpression(textBlock, 'content');
+    }
+
+    function extractFieldExpression(textBlock, fieldName) {
+        const block = String(textBlock);
+        const jsRegex = new RegExp(`${fieldName}\\s*:\\s*([\\s\\S]*?)(?=,\\s*[a-zA-Z_][\\w]*\\s*:|\\n\\s*})`);
+        const jsMatch = block.match(jsRegex);
+        if (jsMatch) return concatQuotedStrings(jsMatch[1]);
+        const jsonRegex = new RegExp(`"${fieldName}"\\s*:\\s*"([\\s\\S]*?)"`);
+        const jsonMatch = block.match(jsonRegex);
+        if (jsonMatch) return prettifyMaybeJSON(unescapeLogString(jsonMatch[1]));
+        return '';
+    }
+
+    function parseAssistantResponseFields(textBlock) {
+        const block = String(textBlock);
+        const isAssistant = /role\s*:\s*['"]assistant['"]/.test(block) || /"role"\s*:\s*"assistant"/.test(block);
+        if (!isAssistant) return null;
+
+        const content = extractFieldExpression(block, 'content');
+        const reasoning = extractFieldExpression(block, 'reasoning_content');
+        if (!content && !reasoning) return null;
+
+        const parts = [];
+        if (content) parts.push(`content:\n${content}`);
+        if (reasoning) parts.push(`reasoning_content:\n${reasoning}`);
+        return parts.join('\n\n');
+    }
+
+    function setToolCalling(label) {
+        toolState.running = true;
+        toolState.startAt = Date.now();
+        toolState.label = label;
+        if (toolState.timer) clearInterval(toolState.timer);
+        const update = () => {
+            const seconds = Math.max(0, Math.floor((Date.now() - toolState.startAt) / 1000));
+            panels.tool.count.textContent = `调用中 ${seconds}s`;
+        };
+        update();
+        toolState.timer = setInterval(update, 1000);
+    }
+
+    function setToolFinished(success) {
+        if (toolState.timer) {
+            clearInterval(toolState.timer);
+            toolState.timer = null;
+        }
+        const elapsed = toolState.startAt ? Math.max(0, Math.floor((Date.now() - toolState.startAt) / 1000)) : 0;
+        panels.tool.count.textContent = success ? `完成 ${elapsed}s` : `失败 ${elapsed}s`;
+        toolState.running = false;
+        toolState.startAt = 0;
+    }
+
+    function updatePanelBadge(name) {
+        if (name === 'tool' && toolState.running) return;
+        if (name === 'tool' && !toolState.running && panelUpdateCount[name] === 0) {
+            panels.tool.count.textContent = '空闲';
+            return;
+        }
+        panels[name].count.textContent = String(panelUpdateCount[name]);
+    }
+
+    function renderPlaceholder(name) {
+        const panel = panels[name];
+        panel.body.innerHTML = '';
+        const empty = document.createElement('div');
+        empty.className = 'empty-logs';
+        empty.textContent = placeholders[name];
+        panel.body.appendChild(empty);
+    }
+
+    function setSecondaryStatus(text, state = 'idle') {
+        secondaryStatus.textContent = text;
+        secondaryStatus.dataset.state = state;
+    }
+
+    function appendRawLog(panelName, stream, timestamp, message, maxLines) {
+        const panel = panels[panelName];
+        const empty = panel.body.querySelector('.empty-logs');
+        if (empty) empty.remove();
+
+        const logDiv = document.createElement('div');
+        logDiv.className = `log-line log-${stream}`;
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'timestamp';
+        timeSpan.textContent = `[${timestamp}]`;
+        const contentSpan = document.createElement('span');
+        contentSpan.textContent = message;
+        logDiv.appendChild(timeSpan);
+        logDiv.appendChild(contentSpan);
+        panel.body.appendChild(logDiv);
+
+        panelUpdateCount[panelName] += 1;
+        updatePanelBadge(panelName);
+
+        while (panel.body.children.length > maxLines) {
+            panel.body.removeChild(panel.body.firstChild);
+        }
+        panel.body.scrollTop = panel.body.scrollHeight;
+    }
+
+    function appendRecentCard(name, stream, timestamp, message) {
+        const panel = panels[name];
+        const empty = panel.body.querySelector('.empty-logs');
+        if (empty) empty.remove();
+
+        const card = document.createElement('div');
+        card.className = `latest-card stream-${stream}`;
+
+        const time = document.createElement('div');
+        time.className = 'latest-time';
+        time.textContent = `[${timestamp}]`;
+
+        const text = document.createElement('div');
+        text.className = 'latest-text';
+        renderCardMessage(text, message);
+
+        card.appendChild(time);
+        card.appendChild(text);
+        panel.body.appendChild(card);
+        panel.body.scrollTop = panel.body.scrollHeight;
+
+        while (panel.body.children.length > maxRecentCards) {
+            panel.body.removeChild(panel.body.firstChild);
+        }
+
+        panelUpdateCount[name] += 1;
+        updatePanelBadge(name);
+    }
+
+    function appendAllLog(stream, timestamp, message) {
+        appendRawLog('all', stream, timestamp, message, maxAllLogLines);
+    }
+
+    function appendSecondaryLog(stream, timestamp, message) {
+        appendRawLog('secondary', stream, timestamp, message, maxSecondaryLogLines);
+    }
+
+    function buildSecondaryWsUrl() {
+        const secondary = appConfig.secondaryWs || {};
+        const rawUrl = String(secondary.url || '').trim();
+        if (!rawUrl) return '';
+
+        const token = String(secondary.token || '').trim();
+        if (!token) return rawUrl;
+
+        const tokenKey = String(secondary.tokenQueryKey || 'token').trim() || 'token';
+        const url = new URL(rawUrl, window.location.href);
+        url.searchParams.set(tokenKey, token);
+        return url.toString();
+    }
+
+    function foldRawText(text, maxLen = 300) {
+        const raw = String(text ?? '');
+        if (raw.length <= maxLen) return raw;
+        return `${raw.slice(0, maxLen)} ...`;
+    }
+
+    function appendInlineText(parent, text) {
+        parent.appendChild(document.createTextNode(text));
+    }
+
+    function renderCardMessage(target, message) {
+        target.innerHTML = '';
+        const lines = String(message ?? '').split('\n');
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (line === '') {
+                if (i < lines.length - 1) target.appendChild(document.createElement('br'));
+                continue;
+            }
+
+            const receivedMatch = line.match(/^接收到\s+(.+?)\s+的消息！：(.+)$/);
+            if (receivedMatch) {
+                appendInlineText(target, '接收到 ');
+                const name = document.createElement('span');
+                name.className = 'text-name-gold';
+                name.textContent = receivedMatch[1];
+                target.appendChild(name);
+                appendInlineText(target, ' 的消息！：');
+                appendInlineText(target, receivedMatch[2]);
+            } else if (/^工具返回：\[成功状态\]/.test(line)) {
+                const prefix = '工具返回：';
+                const afterPrefix = line.slice(prefix.length);
+                const prefixSpan = document.createElement('span');
+                prefixSpan.className = 'text-prefix-bold';
+                prefixSpan.textContent = prefix;
+                target.appendChild(prefixSpan);
+
+                const statusEnd = afterPrefix.indexOf('！');
+                const status = statusEnd >= 0 ? afterPrefix.slice(0, statusEnd + 1) : afterPrefix;
+                const body = statusEnd >= 0 ? afterPrefix.slice(statusEnd + 1) : '';
+
+                const statusSpan = document.createElement('span');
+                statusSpan.className = 'text-success';
+                statusSpan.textContent = status;
+                target.appendChild(statusSpan);
+                appendInlineText(target, body);
+            } else if (/^工具返回：\[失败状态\]/.test(line)) {
+                const prefix = '工具返回：';
+                const afterPrefix = line.slice(prefix.length);
+                const prefixSpan = document.createElement('span');
+                prefixSpan.className = 'text-prefix-bold';
+                prefixSpan.textContent = prefix;
+                target.appendChild(prefixSpan);
+
+                const statusEnd = afterPrefix.indexOf('！');
+                const status = statusEnd >= 0 ? afterPrefix.slice(0, statusEnd + 1) : afterPrefix;
+                const body = statusEnd >= 0 ? afterPrefix.slice(statusEnd + 1) : '';
+
+                const statusSpan = document.createElement('span');
+                statusSpan.className = 'text-fail';
+                statusSpan.textContent = status;
+                target.appendChild(statusSpan);
+                appendInlineText(target, body);
+            } else if (/^(content|reasoning_content|工具返回|工具调用|请求主模型|主模型回复|发送消息后调用模型分析|揣测模型返回)：/.test(line)) {
+                const idx = line.indexOf('：');
+                const prefix = line.slice(0, idx + 1);
+                const body = line.slice(idx + 1);
+                const prefixSpan = document.createElement('span');
+                prefixSpan.className = 'text-prefix-bold';
+                prefixSpan.textContent = prefix;
+                target.appendChild(prefixSpan);
+                appendInlineText(target, body);
+            } else {
+                appendInlineText(target, line);
+            }
+
+            if (i < lines.length - 1) target.appendChild(document.createElement('br'));
+        }
+    }
+
+    function firstNonEmptyLine(text) {
+        return String(text)
+            .replace(/\r/g, '')
+            .split('\n')
+            .map(v => v.trim())
+            .find(Boolean) || '';
+    }
+
+    function extractReceivedMessage(textBlock) {
+        const eventPrefix = /^Received event:\s*/;
+        const recvPrefix = /^接收到消息[:：]\s*/;
+        if (!eventPrefix.test(textBlock) && !recvPrefix.test(textBlock)) return null;
+        const jsonText = textBlock.replace(eventPrefix, '').replace(recvPrefix, '').trim();
+        const data = tryParseJSON(jsonText);
+        if (!data) return clipText(textBlock);
+        const nickname = data?.sender?.nickname || data?.sender?.card || '未知用户';
+        const content = data?.raw_message || data?.message?.[0]?.data?.text || '';
+        return `接收到 ${nickname} 的消息！：${clipText(content, 200)}`;
+    }
+
+    function formatToolCall(textBlock) {
+        const en = textBlock.match(/^Tool call:\s*([a-zA-Z0-9_]+)\s+with args:\s*([\s\S]+)$/);
+        if (en) {
+            const toolName = en[1];
+            const label = toolLabels[toolName] || toolName;
+            const argsObj = tryParseJSON(en[2]);
+            const argsText = argsObj ? summarizeJSON(argsObj) : clipText(en[2], 200);
+            setToolCalling(label);
+            return `工具调用：${label}：${argsText}`;
+        }
+        const zh = textBlock.match(/^工具调用[:：]\s*([\s\S]+)$/);
+        if (zh) {
+            setToolCalling('工具');
+            return `工具调用：${clipText(zh[1], 200)}`;
+        }
+        return null;
+    }
+
+    function formatToolResult(textBlock) {
+        const en = textBlock.match(/^Tool result:\s*([\s\S]+)$/);
+        const zh = textBlock.match(/^工具返回[:：]\s*([\s\S]+)$/);
+        const content = en?.[1] ?? zh?.[1];
+        if (!content) return null;
+        const success = !/(error|timeout|超时|失败|报错)/i.test(content);
+        setToolFinished(success);
+        return `工具返回：[${success ? '成功状态' : '失败状态'}]！${clipText(content, 220)}`;
+    }
+
+    function formatModelRequestLine(textBlock) {
+        const head = firstNonEmptyLine(textBlock);
+        if (/^(Requesting main model|请求主模型)/.test(head)) {
+            const items = parseRoleContentItems(textBlock);
+            if (!items.length) {
+                return `请求主模型：${clipText(textBlock, 320)}`;
+            }
+            const systems = items.filter(v => v.role === 'system').map(v => v.content);
+            const users = items.filter(v => v.role === 'user').map(v => v.content);
+            return [
+                `请求主模型：`,
+                `[回复指南] ${clipText(systems[0] || '', 220)}`,
+                `[人物设定] ${clipText(systems[1] || '', 220)}`,
+                `[聊天背景] ${clipText(systems[2] || '', 220)}`,
+                `[User] ${clipText(users[0] || '', 220)}`,
+                `[新消息] ${clipText(users[1] || '', 220)}`
+            ].join('\n');
+        }
+        if (/^揣测模型返回/.test(head)) {
+            const content = extractContentExpression(textBlock);
+            if (content) return `揣测模型返回：\n${content}`;
+            return `揣测模型返回：${clipText(textBlock, 300)}`;
+        }
+        if (/^主模型回复[:：]?/.test(head)) {
+            const content = extractContentExpression(textBlock);
+            if (content) return `主模型回复：\n${content}`;
+            return `主模型回复：${clipText(textBlock, 300)}`;
+        }
+        if (/^发送消息后调用模型分析[:：]?/.test(head)) {
+            const content = extractContentExpression(textBlock);
+            if (content) return `发送消息后调用模型分析：\n${content}`;
+            return `发送消息后调用模型分析：${clipText(textBlock, 280)}`;
+        }
+        return null;
+    }
+
+    function formatReceiveLine(textBlock) {
+        const received = extractReceivedMessage(textBlock);
+        if (received) return received;
+        const respond = textBlock.match(/^Responding to chat with messages:\s*(\d+)\s*and history:\s*(\d+)/i);
+        if (respond) {
+            return `准备回复消息：${respond[1]}，历史消息：${respond[2]}`;
+        }
+        return null;
+    }
+
+    function normalizeError(line, category) {
+        if (!/(error|报错|exception|失败|超时)/i.test(line)) return line;
+        if (/^(工具返回|Tool result)/.test(line)) return line;
+        if (category === 'model') return `${line}`;
+        return `请求报错：${line}`;
+    }
+
+    function detectCategory(textBlock, stream) {
+        const text = firstNonEmptyLine(textBlock);
+        if (!text) return activeCategory;
+        if (
+            /(?:^|\W)content\s*[:=]/i.test(textBlock) &&
+            /(Requesting main model|请求主模型|主模型回复|揣测模型返回|reasoning_content|role\s*:|tool_calls)/.test(textBlock)
+        ) {
+            return 'model';
+        }
+        if (/^(接收到消息|Received event|Responding to chat)/.test(text)) return 'receive';
+        if (/^(揣测模型返回|请求主模型|Requesting main model|主模型回复|发送消息后调用模型分析)/.test(text)) return 'model';
+        if (/^(工具调用|Tool call|工具返回|Tool result)/.test(text)) return 'tool';
+        if (/^(记忆处理部分|Processing working memory|Processing long-term memory|Saved long-term memory|Saved working memory)/.test(text)) return 'memory';
+        if (stream === 'stderr' || stream === 'system') return 'memory';
+        return activeCategory;
+    }
+
+    function formatForCategory(textBlock, category, stream) {
+        const compact = String(textBlock).replace(/\r/g, '').trim();
+        if (!compact) return null;
+
+        const assistantFields = parseAssistantResponseFields(compact);
+        if (assistantFields) {
+            return normalizeError(assistantFields, category);
+        }
+
+        let formatted = null;
+        if (category === 'receive') formatted = formatReceiveLine(compact);
+        if (!formatted && category === 'model') formatted = formatModelRequestLine(compact);
+        if (!formatted && category === 'tool') formatted = formatToolCall(compact) || formatToolResult(compact);
+        if (!formatted && category === 'model') formatted = compact;
+        if (!formatted) formatted = clipText(compact, 260);
+        return normalizeError(formatted, category);
+    }
+
+    function ingestLog(stream, data) {
+        const block = String(data).replace(/\r/g, '').trim();
+        if (!block) return;
+        const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        const category = detectCategory(block, stream);
+        activeCategory = category;
+        const formatted = formatForCategory(block, category, stream);
+        if (!formatted) return;
+
+        appendRecentCard(category, stream, timestamp, formatted);
+        appendAllLog(stream, timestamp, foldRawText(block, 300));
+    }
+
+    function clearLogs() {
+        for (const key of Object.keys(panels)) {
+            panelUpdateCount[key] = 0;
+            renderPlaceholder(key);
+            updatePanelBadge(key);
+        }
+        if (toolState.timer) {
+            clearInterval(toolState.timer);
+            toolState.timer = null;
+        }
+        panels.tool.count.textContent = '空闲';
+        toolState.running = false;
+        toolState.startAt = 0;
+        activeCategory = 'memory';
+    }
+
+    function updateStatusUI(status) {
+        statusDot.className = 'status-badge';
+        switch (status) {
+            case 'running':
+                statusDot.classList.add('running');
+                statusText.textContent = '运行中 | running';
+                break;
+            case 'stopped':
+                statusDot.classList.add('stopped');
+                statusText.textContent = '已停止 | stopped';
+                break;
+            case 'error':
+                statusDot.classList.add('error');
+                statusText.textContent = '错误 | error';
+                break;
+            default:
+                statusText.textContent = '未知 | unknown status';
+        }
+    }
+
+    function appendSystemToMemory(message, isError = false) {
+        const stream = isError ? 'stderr' : 'system';
+        const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        const normalized = normalizeError(message, 'memory');
+        appendRecentCard('memory', stream, timestamp, normalized);
+        appendAllLog(stream, timestamp, foldRawText(message, 300));
+    }
+
+    function loadConfig() {
+        return fetch('/config.json', { cache: 'no-store' })
+            .then((res) => {
+                if (!res.ok) {
+                    throw new Error(`config load failed: ${res.status}`);
+                }
+                return res.json();
+            })
+            .then((cfg) => {
+                configLoaded = true;
+                appConfig = {
+                    ...appConfig,
+                    ...cfg,
+                    secondaryWs: {
+                        ...appConfig.secondaryWs,
+                        ...(cfg.secondaryWs || {}),
+                    },
+                };
+            })
+            .catch(() => {
+                configLoaded = false;
+                setSecondaryStatus('配置加载失败', 'error');
+            });
+    }
+
+    function sendCommand(command) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ command }));
+        } else {
+            appendSystemToMemory('未连接到服务器，无法发送命令', true);
+        }
+    }
+
+    function connectWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${window.location.host}`);
+
+        ws.onopen = () => {
+            connStatusSpan.innerHTML = '🟢 已连接';
+            connStatusSpan.style.color = '#6fcf97';
+            reconnectAttempts = 0;
+            appendSystemToMemory('已连接到日志服务器');
+        };
+
+        ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                switch (data.type) {
+                    case 'log':
+                        ingestLog(data.stream, data.data);
+                        break;
+                    case 'status':
+                        updateStatusUI(data.status);
+                        break;
+                    case 'error':
+                        appendSystemToMemory(`请求报错：${data.message}`, true);
+                        break;
+                    case 'info':
+                        appendSystemToMemory(`信息：${data.message}`);
+                        break;
+                    default:
+                        console.log('未知消息类型:', data);
+                }
+            } catch (err) {
+                appendSystemToMemory(`请求报错：解析错误: ${String(event.data).slice(0, 120)}`, true);
+            }
+        };
+
+        ws.onerror = () => {
+            connStatusSpan.innerHTML = '🔴 连接错误';
+            connStatusSpan.style.color = '#e74c5c';
+            appendSystemToMemory('请求报错：WebSocket连接错误', true);
+        };
+
+        ws.onclose = () => {
+            connStatusSpan.innerHTML = '⚪ 断开连接，尝试重连...';
+            connStatusSpan.style.color = '#aaa';
+            appendSystemToMemory('WebSocket连接断开，5秒后重试');
+            updateStatusUI('stopped');
+
+            setTimeout(() => {
+                if (reconnectAttempts < 10) {
+                    reconnectAttempts++;
+                    connectWebSocket();
+                } else {
+                    appendSystemToMemory('请求报错：重连失败，请刷新页面', true);
+                }
+            }, 5000);
+        };
+    }
+
+    function connectSecondaryWebSocket() {
+        const secondary = appConfig.secondaryWs || {};
+        const url = buildSecondaryWsUrl();
+
+        if (!url) {
+            setSecondaryStatus('未配置', 'idle');
+            renderPlaceholder('secondary');
+            return;
+        }
+
+        setSecondaryStatus('连接中...', 'connecting');
+        try {
+            secondaryWs = new WebSocket(url);
+        } catch (err) {
+            setSecondaryStatus('连接错误', 'error');
+            appendSecondaryLog('stderr', new Date().toLocaleTimeString('zh-CN', { hour12: false }), `第二个 WS 地址无效：${url}`);
+            return;
+        }
+
+        secondaryWs.onopen = () => {
+            secondaryReconnectAttempts = 0;
+            setSecondaryStatus('已连接', 'connected');
+            appendSecondaryLog('system', new Date().toLocaleTimeString('zh-CN', { hour12: false }), `已连接到第二个 WS：${url}`);
+        };
+
+        secondaryWs.onmessage = (event) => {
+            const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+            const raw = typeof event.data === 'string' ? event.data : String(event.data);
+            appendSecondaryLog('system', timestamp, foldRawText(raw, 300));
+        };
+
+        secondaryWs.onerror = () => {
+            setSecondaryStatus('连接错误', 'error');
+            appendSecondaryLog('stderr', new Date().toLocaleTimeString('zh-CN', { hour12: false }), '第二个 WS 连接错误');
+        };
+
+        secondaryWs.onclose = () => {
+            if (secondaryReconnectAttempts >= (secondary.maxReconnectAttempts ?? 10)) {
+                setSecondaryStatus('重连失败', 'error');
+                appendSecondaryLog('stderr', new Date().toLocaleTimeString('zh-CN', { hour12: false }), '第二个 WS 重连失败');
+                return;
+            }
+
+            setSecondaryStatus('重连中...', 'connecting');
+            setTimeout(() => {
+                secondaryReconnectAttempts += 1;
+                connectSecondaryWebSocket();
+            }, secondary.reconnectDelayMs ?? 5000);
+        };
+    }
+
+    btnStart.addEventListener('click', () => sendCommand('start'));
+    btnStop.addEventListener('click', () => sendCommand('stop'));
+    btnRestart.addEventListener('click', () => sendCommand('restart'));
+    btnClear.addEventListener('click', clearLogs);
+
+    (async () => {
+        clearLogs();
+        await loadConfig();
+        connectWebSocket();
+        if (configLoaded) {
+            connectSecondaryWebSocket();
+        }
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "console-log-viewer",
+  "version": "1.0.0",
+  "description": "实时查看 pnpm run start 控制台输出的前端工具",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.14.2"
+  },
+  "keywords": ["log", "console", "pnpm", "websocket"],
+  "author": "",
+  "license": "MIT"
+}
